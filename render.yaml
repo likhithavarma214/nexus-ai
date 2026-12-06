@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: nexus-ai-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    plan: free
+    envVars:
+      - key: PORT
+        value: 8081
+      - key: MONGODB_URI
+        sync: false        # MongoDB Atlas connection string
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: AI_API_KEY
+        sync: false        # your LLM provider key (kept on the server only)
+      - key: AI_MODEL
+        value: gpt-4o-mini
