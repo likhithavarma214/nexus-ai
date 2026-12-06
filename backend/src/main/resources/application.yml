@@ -23,7 +23,7 @@ management:
 nexus:
   upload-dir: ${UPLOAD_DIR:./data/uploads}
   storage-quota-bytes: ${STORAGE_QUOTA_BYTES:10737418240}
-  cors-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:4200}
+  cors-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:4200,https://nexus-ai-workspace-likhitha.netlify.app}
 
   ai:
     base-url: ${AI_BASE_URL:http://localhost:11434/v1}
