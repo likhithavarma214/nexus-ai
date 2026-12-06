@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.angular/
+target/
+.env
+.env.*
+!.env.example
+data/
+.DS_Store
+*.log

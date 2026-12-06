@@ -1,0 +1,13 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: nexus-ai-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: nexus_ai
+    volumes:
+      - nexus_mongo_data:/data/db
+volumes:
+  nexus_mongo_data:

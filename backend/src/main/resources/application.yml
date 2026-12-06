@@ -1,0 +1,34 @@
+
+spring:
+  application:
+    name: nexus-ai-api
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/nexus_ai}
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
+
+server:
+  port: ${PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+nexus:
+  upload-dir: ${UPLOAD_DIR:./data/uploads}
+  storage-quota-bytes: ${STORAGE_QUOTA_BYTES:10737418240}
+  cors-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:4200}
+
+  ai:
+    base-url: ${AI_BASE_URL:http://localhost:11434/v1}
+    api-key: ${AI_API_KEY:ollama}
+    model: ${AI_MODEL:llama3.2:3b}
+
+  auth:
+    jwt-secret: ${JWT_SECRET:change-this-development-secret-to-a-long-random-value-please}
+    token-hours: ${JWT_TOKEN_HOURS:12}

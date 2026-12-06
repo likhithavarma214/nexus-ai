@@ -1,0 +1,209 @@
+<div class="app-shell">
+  <div class="mobile-scrim" [class.visible]="mobileNav" (click)="mobileNav=false"></div>
+
+  <aside class="sidebar" [class.open]="mobileNav" aria-label="Primary navigation">
+    <div class="brand"><div class="brand-mark">N</div><div><b>NEXUS AI</b><small>INTELLIGENCE WORKSPACE</small></div><button class="mobile-close" (click)="mobileNav=false" aria-label="Close navigation">×</button></div>
+    <div class="workspace-switch static"><span class="workspace-icon">N</span><span><b>Northstar Workspace</b><small>Enterprise plan</small></span></div>
+    <nav>
+      <ng-container *ngFor="let item of nav">
+        <div class="nav-group" *ngIf="item.group">{{item.group}}</div>
+        <button class="nav-item" [class.active]="active===item.label" (click)="selectPage(item.label)" [attr.aria-current]="active===item.label?'page':null">
+          <span class="nav-icon">{{item.icon}}</span><span>{{item.label}}</span>
+          <span class="nav-count" *ngIf="item.label==='Documents' && overview">{{overview.totalDocuments}}</span>
+          <span class="nav-count alert" *ngIf="item.label==='Workflows' && overview && overview.pendingApprovals>0" title="Pending approvals">{{overview.pendingApprovals}}</span>
+        </button>
+      </ng-container>
+    </nav>
+    <div class="sidebar-spacer"></div>
+    <div class="storage-card"><div class="storage-line"><b>Workspace storage</b><span>{{storagePercent}}%</span></div><div class="progress"><i [style.width.%]="storagePercent"></i></div><small>{{fmtStorage(overview?.storageBytesUsed || 0)}} of {{fmtStorage(overview?.storageQuotaBytes || 0)}} used</small></div>
+    <button class="profile-trigger" (click)="toggleProfile()" [attr.aria-expanded]="profileOpen" aria-controls="profileDrawer"><span class="avatar">{{initials(profile.name)}}</span><span class="profile-meta"><b>{{profile.name}}</b><small>{{profile.role}}</small></span><span class="profile-more">•••</span></button>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar">
+      <button class="icon-button mobile-trigger" (click)="mobileNav=true" aria-label="Open navigation">☰</button>
+      <div class="breadcrumb">Workspace <span>/</span> <b>{{active}}</b></div>
+      <form class="topbar-search" (submit)="$event.preventDefault();submitGlobalSearch()" role="search"><span>⌕</span><input [(ngModel)]="globalQuery" name="globalQuery" placeholder="Search your documents…" aria-label="Search workspace documents" autocomplete="off"><kbd>Enter</kbd></form>
+      <div class="top-actions">
+        <button class="icon-button theme-button" (click)="toggleTheme()" [attr.aria-label]="dark?'Switch to light theme':'Switch to dark theme'">{{dark?'☀':'◐'}}</button>
+        <div class="bell-wrap">
+          <button class="icon-button notification" (click)="toggleBell($event)" aria-label="Notifications" [attr.aria-expanded]="bellOpen">♧<i *ngIf="overview && overview.pendingApprovals>0"></i></button>
+          <div class="bell-pop" *ngIf="bellOpen" (click)="$event.stopPropagation()" role="dialog" aria-label="Notifications">
+            <div class="bell-head"><b>Notifications</b></div>
+            <button class="bell-item attention" *ngIf="overview && overview.pendingApprovals>0" (click)="goTo('workflows')"><span>◷</span><div><b>{{overview.pendingApprovals}} approval{{overview.pendingApprovals>1?'s':''}} waiting</b><small>Review them in Workflows</small></div></button>
+            <div class="bell-item" *ngFor="let a of activities.slice(0,5)"><span>✦</span><div><b>{{a.title}}</b><small>{{a.detail}} · {{ago(a.createdAt)}}</small></div></div>
+            <p class="bell-empty" *ngIf="!activities.length && !(overview && overview.pendingApprovals>0)">You’re all caught up.</p>
+          </div>
+        </div>
+        <button class="top-avatar" (click)="toggleProfile()" [attr.aria-label]="'Open profile for '+profile.name">{{initials(profile.name)}}</button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- ================= OVERVIEW ================= -->
+      <section *ngIf="active==='Overview'" class="page fade-in">
+        <div class="page-heading"><div><div class="eyebrow">WORKSPACE OVERVIEW</div><h1>{{pageTitle}} <span class="wave">✦</span></h1><p>Live metrics from your documents, workflows and AI activity.</p></div><div class="heading-actions"><button class="btn secondary" (click)="loadOverview()" [disabled]="overviewLoading">↻ {{overviewLoading?'Refreshing…':'Refresh'}}</button><button class="btn primary" (click)="selectPage('Documents')">＋ Upload document</button></div></div>
+        <div class="dashboard-alert" *ngIf="overviewError">{{overviewError}} <button class="text-action" (click)="loadOverview()">Retry</button></div>
+        <div class="dashboard-loading" *ngIf="overviewLoading && !overview">Loading workspace metrics…</div>
+        <ng-container *ngIf="overview as data">
+          <div class="stats-grid">
+            <article class="panel stat-card"><div class="stat-top"><span>Total documents</span><span class="stat-symbol rose">▤</span></div><strong>{{data.totalDocuments | number}}</strong><small><b class="up">{{data.indexedDocuments | number}} indexed</b> · {{data.processingDocuments}} processing · {{data.reviewDocuments}} in review</small></article>
+            <article class="panel stat-card"><div class="stat-top"><span>AI queries this month</span><span class="stat-symbol violet">✧</span></div><strong>{{data.aiQueriesThisMonth | number}}</strong><small>Questions asked in the AI Assistant</small></article>
+            <article class="panel stat-card clickable" (click)="goTo('workflows')" tabindex="0" (keydown.enter)="goTo('workflows')"><div class="stat-top"><span>Pending approvals</span><span class="stat-symbol amber">◷</span></div><strong>{{data.pendingApprovals | number}}</strong><small>{{data.pendingApprovals ? 'Awaiting reviewer action' : 'Nothing waiting for review'}}</small></article>
+            <article class="panel stat-card clickable" (click)="goTo('workflows')" tabindex="0" (keydown.enter)="goTo('workflows')"><div class="stat-top"><span>Active workflows</span><span class="stat-symbol green">⌘</span></div><strong>{{data.activeWorkflows | number}}</strong><small>{{data.totalWorkflows | number}} total in this workspace</small></article>
+          </div>
+          <div class="dashboard-grid">
+            <article class="panel chart-panel">
+              <div class="panel-heading"><div><h2>Document activity</h2><p>New documents per day · last 30 days</p></div><span class="live-label">● LIVE</span></div>
+              <div class="bar-chart" *ngIf="chartBars.length && data.totalDocuments>0"><div class="bar-column" *ngFor="let bar of chartBars; trackBy: trackByDate" [title]="(bar.date | date:'MMM d') + ': ' + bar.documentsProcessed + ' document(s), ' + bar.aiQueries + ' AI question(s)'"><span class="bar-track"><i [style.height.%]="bar.documentsProcessed ? (bar.documentsProcessed / chartMax) * 100 : 0"></i></span></div></div>
+              <div class="chart-empty" *ngIf="!chartBars.length || data.totalDocuments===0">No document activity yet. Upload a document to start building this trend.</div>
+              <div class="chart-axis"><span *ngFor="let label of chartLabels">{{label.date | date:'MMM d'}}</span></div>
+            </article>
+            <article class="panel activity-panel">
+              <div class="panel-heading"><div><h2>Recent activity</h2><p>Latest workspace events</p></div><button class="text-action" (click)="goTo('administration')">Audit log →</button></div>
+              <div class="activity-list" *ngIf="data.recentActivities.length">
+                <div class="activity-row" *ngFor="let a of data.recentActivities.slice(0,6)"><span class="activity-dot">✦</span><div><b>{{a.title}}</b><small>{{a.detail}}</small><time>{{a.actor && a.actor!=='System' ? a.actor + ' · ' : ''}}{{ago(a.createdAt)}}</time></div></div>
+              </div>
+              <div class="chart-empty" *ngIf="!data.recentActivities.length">No activity yet. Upload a document or ask the assistant a question.</div>
+            </article>
+          </div>
+          <div class="bottom-grid">
+            <article class="panel">
+              <div class="panel-heading"><div><h2>Recent documents</h2><p>Latest files in your library</p></div><button class="text-action" (click)="selectPage('Documents')">View library →</button></div>
+              <div class="doc-mini-list" *ngIf="data.recentDocuments.length"><div class="doc-mini" *ngFor="let d of data.recentDocuments"><span class="file-badge">{{d.fileType}}</span><div class="doc-mini-name"><b>{{d.title}}</b><small>{{d.ownerName}} · {{fmtSize(d.sizeBytes)}}</small></div><span class="status" [class.indexed]="d.status==='Indexed'">{{d.status}}</span></div></div>
+              <div class="chart-empty" *ngIf="!data.recentDocuments.length">No documents yet. Use “Upload document” to add your first file.</div>
+            </article>
+            <article class="panel approvals">
+              <div class="panel-heading"><div><h2>Pending approvals</h2><p>Workflow steps waiting for a person</p></div><span class="approval-number" [class.zero]="!data.pendingApprovals">{{data.pendingApprovals}}</span></div>
+              <nexus-approvals [compact]="true" (changed)="loadOverview()" />
+            </article>
+          </div>
+        </ng-container>
+      </section>
+
+      <!-- ================= DOCUMENTS ================= -->
+      <section *ngIf="active==='Documents'" class="page fade-in">
+        <div class="page-heading"><div><div class="eyebrow">KNOWLEDGE LIBRARY</div><h1>Documents</h1><p>Upload, organize and manage your enterprise knowledge. Text is extracted on upload so it can be searched, compared and questioned.</p></div><label class="btn primary upload-button">＋ Upload documents<input type="file" multiple accept=".pdf,.doc,.docx,.xlsx,.csv,.ppt,.pptx,.txt,.png,.jpg,.jpeg" (change)="onFiles($event)"></label></div>
+        <div class="dashboard-alert" *ngIf="documentsError">{{documentsError}} <button class="text-action" (click)="loadDocuments()">Retry</button></div>
+        <div class="dropzone" [class.over]="dragOver" (dragover)="onDragOver($event)" (dragleave)="dragOver=false" (drop)="onDrop($event)">
+          <span class="dz-icon">⇪</span>
+          <div><b>{{uploading ? 'Uploading '+uploading+' file'+(uploading>1?'s':'')+'…' : 'Drag &amp; drop files here'}}</b><small>PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG · up to 25 MB each</small></div>
+        </div>
+        <div class="panel">
+          <div class="toolbar"><input class="control search-control" [(ngModel)]="search" placeholder="Search by document name…" aria-label="Filter documents by name"><select class="control" [(ngModel)]="docFilter" aria-label="Filter by status"><option>All</option><option>Indexed</option><option>Review</option><option>Processing</option><option>Failed</option></select><button class="btn secondary" (click)="loadDocuments()">↻ Refresh</button></div>
+          <div class="table-wrap">
+            <table class="doc-table">
+              <thead><tr><th>DOCUMENT</th><th>OWNER</th><th>ADDED</th><th>SIZE</th><th>STATUS</th><th></th></tr></thead>
+              <tbody>
+                <tr *ngFor="let d of filteredDocs">
+                  <td><div class="table-doc"><span class="file-badge" [class.pdf]="d.fileType==='PDF'">{{d.fileType}}</span><div class="doc-title"><b>{{d.title}}</b><small><span *ngIf="(d.versionNumber||1)>1">v{{d.versionNumber}} · </span><span class="access-tag" *ngIf="d.accessLevel && d.accessLevel!=='Workspace'">⌑ {{d.accessLevel}}</span><span *ngIf="!d.accessLevel || d.accessLevel==='Workspace'">Workspace</span></small></div></div></td>
+                  <td>{{d.ownerName}}</td><td>{{d.createdAt | date:'MMM d, y'}}</td><td>{{fmtSize(d.sizeBytes)}}</td>
+                  <td><span class="status" [class.indexed]="d.status==='Indexed'" [title]="d.status==='Review'?'No readable text was found in this file':''">{{d.status}}</span></td>
+                  <td class="doc-action-cell"><button class="dots doc-menu-anchor" (click)="toggleDocMenu(d,$event)" [attr.aria-expanded]="openDocMenu===d.id" aria-haspopup="menu" [attr.aria-label]="'Document actions for '+d.title">•••</button></td>
+                </tr>
+                <tr *ngIf="!filteredDocs.length"><td colspan="6" class="empty-state">{{docs.length ? 'No documents match these filters.' : 'No documents yet — drop a file above to get started.'}}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-footer">Showing {{filteredDocs.length}} of {{docs.length}} documents <span>{{readableDocCount}} searchable</span></div>
+        </div>
+      </section>
+
+      <!-- ================= KNOWLEDGE SEARCH ================= -->
+      <section *ngIf="active==='Knowledge Search'" class="page fade-in">
+        <div class="page-heading"><div><div class="eyebrow">WORKSPACE DISCOVERY</div><h1>Knowledge Search</h1><p>Find relevant passages across the documents you are allowed to access. Results are ranked by relevance.</p></div></div>
+        <div class="panel search-workspace">
+          <div class="search-runner"><input class="control" [(ngModel)]="searchQuery" (keydown.enter)="runSearch()" placeholder="Search policies, clauses, vendors, dates…" aria-label="Search query"><select class="control type-select" [(ngModel)]="searchType" aria-label="File type"><option>All</option><option>PDF</option><option>DOCX</option><option>TXT</option><option>XLSX</option><option>CSV</option></select><button class="btn primary" (click)="runSearch()" [disabled]="searchBusy||searchQuery.trim().length<2">{{searchBusy?'Searching…':'Search'}}</button></div>
+          <p class="inline-error" *ngIf="searchError">{{searchError}}</p>
+          <div class="empty-block" *ngIf="!searched && !searchBusy"><span class="empty-icon">⌕</span><b>Search across your documents</b><p>Try a phrase such as “renewal”, “payment terms” or “data retention”.</p></div>
+          <article class="search-result" *ngFor="let r of searchResults">
+            <div class="search-result-top"><span class="file-badge" [class.pdf]="r.fileType==='PDF'">{{r.fileType}}</span><div><b>{{r.title}}</b><small>{{r.status}} · Version {{r.versionNumber}}</small></div><span class="relevance" [title]="'Relevance '+r.score+'%'"><i [style.width.%]="r.score"></i><em>{{r.score}}%</em></span></div>
+            <p [innerHTML]="r.html"></p>
+            <div class="result-actions"><button class="text-action" (click)="openPreviewById(r.documentId)">Open document →</button><button class="text-action" (click)="goTo('assistant')">Ask the assistant →</button></div>
+          </article>
+          <div class="empty-block" *ngIf="searched && !searchBusy && !searchResults.length && !searchError"><b>No matching content</b><p>Try fewer or different keywords. Scanned images have no readable text until OCR is enabled.</p></div>
+        </div>
+      </section>
+
+      <!-- ================= AI ASSISTANT ================= -->
+      <section *ngIf="active==='AI Assistant'" class="page fade-in">
+        <div class="page-heading"><div><div class="eyebrow">NEXUS INTELLIGENCE</div><h1>AI Assistant</h1><p>Ask questions and get answers grounded in your authorized documents, with the source passages shown.</p></div><button class="btn secondary" (click)="newConversation()">＋ New conversation</button></div>
+        <div class="assistant-layout">
+          <div class="panel chat-panel">
+            <div class="chat-header"><span class="ai-avatar">✧</span><div><b>Nexus Assistant</b><small><span class="status-dot inline" [ngClass]="aiStatus?.reachable?'ok':'bad'"></span>{{aiStatus ? (aiStatus.reachable ? aiStatus.model + ' · online' : 'Model offline — answers fall back to document passages') : 'Checking model…'}}</small></div><span class="secure-label">⌑ {{scopeIds.size ? scopeIds.size+' document'+(scopeIds.size>1?'s':'')+' selected' : 'All accessible documents'}}</span></div>
+            <div class="chat-scroll" #chatScroll aria-live="polite">
+              <div class="chat-message" *ngFor="let m of chat" [class.user-message]="m.role==='user'" [class.error-message]="m.isError">
+                <span class="chat-avatar">{{m.role==='user'?initials(profile.name):'N'}}</span>
+                <div class="chat-body">
+                  <div class="chat-bubble" [innerHTML]="chatHtml(m)"></div>
+                  <div class="citation-list" *ngIf="m.citations?.length"><b>Sources</b><button *ngFor="let c of m.citations" (click)="openPreviewById(c.documentId)" type="button" [title]="c.excerpt"><i>{{c.ref}}</i>{{c.title}} · v{{c.version}}</button></div>
+                  <div class="msg-meta" *ngIf="m.role==='assistant' && m.mode"><span *ngIf="m.mode==='ai'">AI answer · {{m.model}} · {{(m.ms||0)/1000 | number:'1.0-1'}}s</span><span *ngIf="m.mode==='extractive'" class="warn">Model unavailable · showing matching passages</span><span *ngIf="m.mode==='no-context'">No matching passages</span><button type="button" (click)="copyMessage(m)">Copy</button></div>
+                </div>
+              </div>
+              <div class="typing-indicator" *ngIf="chatBusy"><span class="dots-anim"><i></i><i></i><i></i></span> Searching your documents and writing an answer…</div>
+            </div>
+            <div class="prompt-chips"><button *ngFor="let s of suggestions" (click)="useSuggestion(s)" [disabled]="chatBusy">{{s}}</button></div>
+            <div class="chat-composer"><textarea [(ngModel)]="chatInput" (keydown.enter)="onChatEnter($event)" rows="1" placeholder="Ask anything about your documents…  (Shift+Enter for a new line)" aria-label="Message the assistant"></textarea><button class="send-button" (click)="sendChat()" [disabled]="chatBusy || !chatInput.trim()" aria-label="Send message">{{chatBusy?'…':'↑'}}</button></div>
+            <small class="disclaimer">AI answers can be wrong — check the cited passages for anything important. Only the matching passages are sent to the configured model.</small>
+          </div>
+          <aside class="panel context-panel">
+            <h3>Ask about</h3>
+            <p>Limit answers to specific documents, or leave empty to search all of them.</p>
+            <div class="scope-list">
+              <label class="scope-row" *ngFor="let d of docs" [class.on]="scopeIds.has(d.id)"><input type="checkbox" [checked]="scopeIds.has(d.id)" (change)="toggleScope(d.id)"><span class="file-badge" [class.pdf]="d.fileType==='PDF'">{{d.fileType}}</span><span class="scope-name">{{d.title}}</span></label>
+              <p class="empty-mini" *ngIf="!docs.length">No documents yet. Upload some in the Documents tab.</p>
+            </div>
+            <button class="text-action" *ngIf="scopeIds.size" (click)="clearScope()">Clear selection</button>
+            <hr>
+            <div class="context-stat"><b>{{docs.length}}</b><span>documents available</span></div>
+            <div class="context-stat"><b>{{overview?.aiQueriesThisMonth || 0}}</b><span>questions this month</span></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================= ROUTED MODULES ================= -->
+      <router-outlet />
+    </div>
+  </main>
+
+  <div #docActionMenu class="doc-action-menu doc-action-menu-overlay" *ngIf="openDocMenu && actionDoc as d" [ngStyle]="docMenuPosition" role="menu" [attr.aria-label]="'Actions for '+d.title" (click)="$event.stopPropagation()">
+    <div class="doc-menu-heading">{{d.title}}</div>
+    <button role="menuitem" (click)="openPreview(d)"><span class="menu-icon">◉</span><span>Preview</span></button>
+    <button role="menuitem" (click)="openSummary(d)"><span class="menu-icon">✧</span><span>AI summary</span></button>
+    <button role="menuitem" (click)="askAboutDocument(d)"><span class="menu-icon">✦</span><span>Ask the assistant</span></button>
+    <button role="menuitem" (click)="goTo('extraction',{doc:d.id})"><span class="menu-icon">▦</span><span>Extract data</span></button>
+    <button role="menuitem" (click)="goTo('compare',{left:d.id})"><span class="menu-icon">⇄</span><span>Compare with…</span></button>
+    <div class="menu-sep"></div>
+    <button role="menuitem" (click)="downloadDocument(d)"><span class="menu-icon">↓</span><span>Download</span></button>
+    <button role="menuitem" (click)="openRename(d)"><span class="menu-icon">✎</span><span>Rename</span></button>
+    <button role="menuitem" (click)="openVersions(d)"><span class="menu-icon">◷</span><span>Version history</span></button>
+    <button role="menuitem" (click)="openPermissions(d)"><span class="menu-icon">⌑</span><span>Access settings</span></button>
+    <button role="menuitem" class="danger-action" (click)="confirmDelete(d)"><span class="menu-icon">⌫</span><span>Delete</span></button>
+  </div>
+
+  <div class="drawer-backdrop" [class.show]="profileOpen" (click)="closeProfile()"></div>
+  <aside class="profile-drawer" id="profileDrawer" [class.open]="profileOpen" aria-label="Profile and workspace panel" [attr.aria-hidden]="!profileOpen">
+    <div class="drawer-head"><div><small>YOUR WORKSPACE</small><b>Profile &amp; members</b></div><button class="icon-button" (click)="closeProfile()" aria-label="Close profile drawer">×</button></div>
+    <div class="drawer-profile"><span class="drawer-avatar">{{initials(profile.name)}}</span><h2>{{profile.name}}</h2><p>{{profile.email}}</p><span class="role-tag">{{profile.role | uppercase}}</span><button class="btn secondary full" (click)="editProfile()">✎ Edit profile</button></div>
+    <div class="drawer-section"><div class="drawer-section-head"><b>Workspace members</b><button (click)="closeProfile();goTo('administration')">Manage →</button></div><div class="member-row" *ngFor="let m of members"><span class="member-avatar">{{initials(m.name)}}</span><div><b>{{m.name}}</b><small>{{m.role}}</small></div></div><p class="empty-state" *ngIf="!members.length">No members to show.</p></div>
+    <div class="drawer-section"><div class="drawer-section-head"><b>Recent activity</b></div><div class="drawer-event" *ngFor="let a of activities.slice(0,6)"><span>✦</span><div><b>{{a.title}}</b><small>{{a.detail}}</small><time>{{ago(a.createdAt)}}</time></div></div><p class="empty-state" *ngIf="!activities.length">No recent activity.</p></div>
+    <div class="drawer-foot"><span>Northstar Workspace</span><button class="btn secondary full" (click)="logout()">Sign out</button></div>
+  </aside>
+
+  <!-- ================= MODALS ================= -->
+  <div class="preview-backdrop" *ngIf="modal==='doc-preview'" (click)="onModalBackdrop($event)"><section class="preview-modal" role="dialog" aria-modal="true" [attr.aria-label]="'Preview '+(selectedDoc?.title||'document')"><header class="preview-head"><div><small>DOCUMENT PREVIEW</small><h2>{{selectedDoc?.title}}</h2></div><div class="preview-actions"><button class="btn secondary" (click)="selectedDoc && downloadDocument(selectedDoc)">↓ Download</button><button class="icon-button" (click)="closePreview()" aria-label="Close preview">×</button></div></header><div class="preview-body"><div class="preview-unavailable" *ngIf="previewLoading">Loading secure preview…</div><iframe *ngIf="(selectedDoc?.fileType==='PDF' || selectedDoc?.fileType==='TXT' || selectedDoc?.fileType==='CSV') && previewUrl" [src]="previewUrl" title="Document preview"></iframe><img class="preview-img" *ngIf="(selectedDoc?.fileType==='PNG' || selectedDoc?.fileType==='JPG' || selectedDoc?.fileType==='JPEG') && previewUrl" [src]="previewUrl" alt="Document preview"><div class="preview-unavailable" *ngIf="!previewLoading && !['PDF','TXT','CSV','PNG','JPG','JPEG'].includes(selectedDoc?.fileType || '')"><b>Preview is not available for this file type.</b><p>Download the original file to view it in its native application. You can still search, summarize and compare it.</p><button class="btn primary" (click)="selectedDoc && downloadDocument(selectedDoc)">Download file</button></div></div></section></div>
+
+  <div class="modal-backdrop" *ngIf="modal==='doc-summary'" (click)="onModalBackdrop($event)"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="sumTitle"><div class="modal-head"><div><small>AI SUMMARY</small><h2 id="sumTitle">{{selectedDoc?.title}}</h2></div><button class="icon-button" (click)="modal=''" aria-label="Close">×</button></div>
+    <div class="summary-loading" *ngIf="summaryLoading"><span class="spin big"></span><div><b>Reading the document…</b><small>A local model can take up to a minute for the first request.</small></div></div>
+    <p class="inline-error" *ngIf="summaryError">{{summaryError}}</p>
+    <ng-container *ngIf="!summaryLoading && summaryText"><div class="summary-body" [innerHTML]="summaryHtml"></div><small class="muted-copy" *ngIf="summaryMode">{{summaryMode}}</small></ng-container>
+    <div class="modal-actions"><button class="btn secondary" (click)="selectedDoc && goTo('extraction',{doc:selectedDoc.id});modal=''">Extract data</button><button class="btn primary" (click)="modal=''">Done</button></div></div></div>
+
+  <div class="modal-backdrop" *ngIf="modal==='profile-edit'" (click)="onModalBackdrop($event)"><div class="modal profile-edit-modal" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle" (click)="$event.stopPropagation()"><div class="modal-head"><div><small>PERSONAL SETTINGS</small><h2 id="profileEditTitle">Edit profile</h2><p class="muted-copy">Update how your name appears in Nexus AI.</p></div><button class="icon-button" (click)="modal=''" aria-label="Close edit profile">×</button></div><div class="profile-edit-avatar">{{initials(profileNameDraft || profile.name)}}</div><label for="profileDisplayName">Display name</label><input id="profileDisplayName" class="control full" [(ngModel)]="profileNameDraft" (keydown.enter)="saveProfile()" maxlength="80" autocomplete="name"><label>Email address</label><input class="control full" [value]="profile.email" readonly><label>Workspace role</label><input class="control full" [value]="profile.role" readonly><div class="modal-actions"><button class="btn secondary" (click)="modal=''">Cancel</button><button class="btn primary" [disabled]="profileSaving || !profileNameDraft.trim()" (click)="saveProfile()">{{profileSaving?'Saving…':'Save changes'}}</button></div></div></div>
+  <div class="modal-backdrop" *ngIf="modal==='doc-rename'" (click)="onModalBackdrop($event)"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="renTitle"><div class="modal-head"><div><small>DOCUMENT DETAILS</small><h2 id="renTitle">Rename document</h2></div><button class="icon-button" (click)="modal=''" aria-label="Close">×</button></div><label for="renameInput">Document name</label><input id="renameInput" class="control full" [(ngModel)]="renameValue" (keydown.enter)="saveRename()" maxlength="180"><div class="modal-actions"><button class="btn secondary" (click)="modal=''">Cancel</button><button class="btn primary" [disabled]="docBusy || !renameValue.trim()" (click)="saveRename()">{{docBusy?'Saving…':'Save name'}}</button></div></div></div>
+  <div class="modal-backdrop" *ngIf="modal==='doc-delete'" (click)="onModalBackdrop($event)"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="delTitle"><div class="modal-head"><div><small>PERMANENT ACTION</small><h2 id="delTitle">Delete document?</h2></div><button class="icon-button" (click)="modal=''" aria-label="Close">×</button></div><p class="dialog-copy">This permanently removes <b>{{selectedDoc?.title}}</b>, its stored file and its version history. This cannot be undone.</p><div class="modal-actions"><button class="btn secondary" (click)="modal=''">Cancel</button><button class="btn danger-button" [disabled]="docBusy" (click)="deleteSelectedDocument()">{{docBusy?'Deleting…':'Delete document'}}</button></div></div></div>
+  <div class="modal-backdrop" *ngIf="modal==='doc-versions'" (click)="onModalBackdrop($event)"><div class="modal versions-modal" role="dialog" aria-modal="true" aria-labelledby="verTitle"><div class="modal-head"><div><small>DOCUMENT HISTORY</small><h2 id="verTitle">Version history</h2><p class="muted-copy">{{selectedDoc?.title}}</p></div><button class="icon-button" (click)="modal=''" aria-label="Close">×</button></div><div class="version-list"><div class="version-row" *ngFor="let v of docVersions"><span class="version-mark">v{{v.versionNumber}}</span><div><b>{{v.title}}</b><small>{{fmtSize(v.sizeBytes)}} · {{v.createdAt | date:'MMM d, y, h:mm a'}}</small></div><span class="status indexed" *ngIf="v.current">Current</span></div><p class="empty-state" *ngIf="!docVersions.length">Loading versions…</p></div><div class="modal-actions split"><button class="btn secondary" (click)="selectedDoc && goTo('compare',{left:selectedDoc.id});modal=''" *ngIf="docs.length>1">⇄ Compare with another document</button><label class="btn primary version-upload">＋ Upload new version<input type="file" (change)="uploadNewVersion($event)" accept=".pdf,.doc,.docx,.xlsx,.csv,.ppt,.pptx,.txt,.png,.jpg,.jpeg"></label></div></div></div>
+  <div class="modal-backdrop" *ngIf="modal==='doc-permissions'" (click)="onModalBackdrop($event)"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="permTitle"><div class="modal-head"><div><small>DOCUMENT ACCESS</small><h2 id="permTitle">Access settings</h2></div><button class="icon-button" (click)="modal=''" aria-label="Close">×</button></div><label for="permLevel">Visibility</label><select id="permLevel" class="control full" [(ngModel)]="permissionLevel"><option value="Private">Private — only the owner</option><option value="Workspace">Workspace — every member</option><option value="Restricted">Restricted — owner and chosen roles</option></select><ng-container *ngIf="permissionLevel==='Restricted'"><label for="permRoles">Allowed roles (comma-separated)</label><input id="permRoles" class="control full" [(ngModel)]="permissionRoles" placeholder="Workspace administrator"></ng-container><p class="dialog-copy">Access rules are enforced by the server for listing, preview, search, AI answers, compare and extraction. Only the owner or an administrator can change them.</p><div class="modal-actions"><button class="btn secondary" (click)="modal=''">Close</button><button class="btn primary" [disabled]="docBusy" (click)="savePermissions()">{{docBusy?'Saving…':'Save settings'}}</button></div></div></div>
+
+  <div class="toast" *ngIf="toast" role="status">✓ {{toast}}</div>
+</div>
