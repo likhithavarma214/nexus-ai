@@ -6,12 +6,12 @@
 [build.environment]
   NODE_VERSION = "20"
 
-# Point the API at a hosted Spring Boot backend by replacing the URL below, then redeploy.
-# [[redirects]]
-#   from = "/api/*"
-#   to = "https://YOUR-BACKEND-HOST/api/:splat"
-#   status = 200
-#   force = true
+# API calls from the site are proxied to the hosted Spring Boot backend.
+[[redirects]]
+  from = "/api/*"
+  to = "https://nexus-ai-api-n37h.onrender.com/api/:splat"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/*"
