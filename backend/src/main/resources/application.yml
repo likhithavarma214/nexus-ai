@@ -5,6 +5,7 @@ spring:
   data:
     mongodb:
       uri: ${MONGODB_URI:mongodb://localhost:27017/nexus_ai}
+      database: ${MONGODB_DATABASE:nexus_ai}
   servlet:
     multipart:
       max-file-size: 25MB
